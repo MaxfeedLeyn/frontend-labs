@@ -92,7 +92,9 @@ export function TrafficLightProvider({
     setError(null);
 
     try {
-      const updatedLight = await updateTrafficLight("main", currentLight);
+      const updatedLight: TrafficLight = await updateTrafficLight("main", currentLight);
+
+      setCurrentLight(updatedLight.currentSignal);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Failed to save traffic light",
