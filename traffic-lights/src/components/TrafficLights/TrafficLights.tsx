@@ -7,8 +7,10 @@ import Light from "../Light/Light";
 import css from "./TrafficLights.module.css";
 
 interface TrafficLightsProps {
+  color: ColorLight;
   flexDirection?: "row" | "column";
   handleLightChange: (newLight: ColorLight) => void;
+  saveCurrentSignal: (color: ColorLight) => void;
 }
 
 const getLightFromIndex = (index: number): ColorLight => {
@@ -20,13 +22,15 @@ const getLightFromIndex = (index: number): ColorLight => {
 };
 
 const TrafficLights = ({
+  color,
   flexDirection = "column",
   handleLightChange,
+  saveCurrentSignal,
 }: TrafficLightsProps) => {
-  const [activeLight, setActiveLight] = useState<ColorLight>("red");
+  const [activeLight, setActiveLight] = useState<ColorLight>(color);
   const [autoMode, setAutoMode] = useState<boolean>(true);
 
-  const currentIndex = useRef<number>(0);
+  const currentIndex = useRef<number>(color === "red" ? 0 : color === "yellow" ? 1 : 2);
 
   const handleLightClick = (color: ColorLight) => {
     if (autoMode) return;
@@ -42,7 +46,7 @@ const TrafficLights = ({
   useEffect(() => {
     if (!autoMode) return;
 
-    const interval = setInterval(() => { 
+    const interval = setInterval(() => {
       const nextIndex = (currentIndex.current + 1) % 4;
 
       currentIndex.current = nextIndex;
@@ -81,6 +85,12 @@ const TrafficLights = ({
         onClick={() => setAutoMode(!autoMode)}
       >
         {autoMode ? "to Manual Mode" : "to Auto Mode"}
+      </button>
+      <button
+        className={`${css.autoModeButton}`}
+        onClick={() => saveCurrentSignal(activeLight)}
+      >
+        Save current light to DB
       </button>
     </>
   );

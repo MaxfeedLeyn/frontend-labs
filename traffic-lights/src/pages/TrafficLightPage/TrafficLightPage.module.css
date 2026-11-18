@@ -11,3 +11,8 @@
 .trafficLightPage{
     padding: 10px;
 }
+
+.inactive{
+    pointer-events: none;
+    cursor: not-allowed;
+}

@@ -20,8 +20,9 @@ interface TrafficLightContextType {
   isSaving: boolean;
   error: string | null;
 
-  reloadTrafficLights: () => Promise<void>;
-  saveCurrentSignal: () => Promise<void>;
+  reloadTrafficLight: (id: string) => Promise<ColorLight | null>;
+  saveCurrentSignal: (id: string, currentColor: ColorLight) => Promise<void>;
+  trafficLights: TrafficLight[];
 }
 
 const TrafficLightContext = createContext<TrafficLightContextType | undefined>(
@@ -45,6 +46,8 @@ export function TrafficLightProvider({
 }) {
   const [orientation, setOrientation] = useState<Orientation>("column");
 
+  const [trafficLights, setTrafficLights] = useState<TrafficLight[]>([]);
+
   const [StatsManager, setStatsManager] = useState<StatsManager>({
     redCount: 0,
     yellowCount: 0,
@@ -52,49 +55,43 @@ export function TrafficLightProvider({
     totalCount: 0,
   });
 
-  const [currentLight, setCurrentLight] = useState<ColorLight>("red");
-
   const [isLoading, setIsLoading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const reloadTrafficLights = async (): Promise<void> => {
+  const reloadTrafficLight = async (id: string): Promise<ColorLight | null> => {
     setIsLoading(true);
     setError(null);
 
     try {
       const lights = await getTrafficLights();
 
-      const mainLight = lights.find(
-        (light: TrafficLight) => light.id === "main",
-      );
+      const mainLight = lights.find((light: TrafficLight) => light.id === id);
 
       if (!mainLight) {
         throw new Error("Main traffic light not found");
       }
 
-      setCurrentLight(mainLight.currentSignal);
+      return mainLight.currentSignal;
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Failed to load traffic lights",
       );
+      return null;
     } finally {
       setIsLoading(false);
     }
   };
 
-  useEffect(() => {
-    void reloadTrafficLights();
-  }, []);
-
-  const saveCurrentSignal = async () => {
+  const saveCurrentSignal = async (
+    id: string,
+    currentLight: ColorLight,
+  ): Promise<void> => {
     setIsSaving(true);
     setError(null);
 
     try {
-      const updatedLight: TrafficLight = await updateTrafficLight("main", currentLight);
-
-      setCurrentLight(updatedLight.currentSignal);
+      await updateTrafficLight(id, currentLight);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Failed to save traffic light",
@@ -104,8 +101,23 @@ export function TrafficLightProvider({
     }
   };
 
+  const getAllTrafficLights = async (): Promise<void> => {
+    setIsLoading(true);
+    setError(null);
+
+    try {
+      const trafficLights = await getTrafficLights();
+      setTrafficLights(trafficLights);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to get all traffic lights",
+      );
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   const handleLightChange = (newLight: ColorLight) => {
-    setCurrentLight(newLight);
     setStatsManager((prevStats) => {
       const updatedStats = { ...prevStats };
       updatedStats.totalCount += 1;
@@ -126,6 +138,10 @@ export function TrafficLightProvider({
     });
   };
 
+  useEffect(() => {
+    getAllTrafficLights();
+  }, []);
+
   return (
     <TrafficLightContext.Provider
       value={{
@@ -136,8 +152,9 @@ export function TrafficLightProvider({
         isLoading,
         isSaving,
         error,
-        reloadTrafficLights,
+        reloadTrafficLight,
         saveCurrentSignal,
+        trafficLights,
       }}
     >
       {children}
