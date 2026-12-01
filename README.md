@@ -1,6 +1,7 @@
 # Результат
 
-<img width="614" height="245" alt="image" src="https://github.com/user-attachments/assets/8bbaf497-e654-48e4-bcd1-9bf84af5f495" />
+<img width="1201" height="586" alt="image" src="https://github.com/user-attachments/assets/a38029a4-25fe-493c-81b5-f5caf49edee1" />
+
 
 
 
