@@ -1,16 +1,14 @@
-import PropTypes from "prop-types";
-import { useEffect, useState, useRef } from "react";
-
+import { useEffect, useRef, useState } from "react";
 import type { ColorLight } from "../../types/colorLight";
-
 import Light from "../Light/Light";
-import css from "./TrafficLights.module.css";
 
 interface TrafficLightsProps {
   color: ColorLight;
   flexDirection?: "row" | "column";
   handleLightChange: (newLight: ColorLight) => void;
   saveCurrentSignal: (color: ColorLight) => void;
+  isSaving?: boolean;
+  saveState?: "idle" | "loading" | "success" | "error";
 }
 
 const getLightFromIndex = (index: number): ColorLight => {
@@ -21,84 +19,69 @@ const getLightFromIndex = (index: number): ColorLight => {
   throw new Error("Invalid index for light");
 };
 
+const getIndexFromLight = (light: ColorLight) => light === "red" ? 0 : light === "yellow" ? 1 : 2;
+
 const TrafficLights = ({
   color,
   flexDirection = "column",
   handleLightChange,
   saveCurrentSignal,
+  isSaving = false,
+  saveState = "idle",
 }: TrafficLightsProps) => {
   const [activeLight, setActiveLight] = useState<ColorLight>(color);
   const [autoMode, setAutoMode] = useState<boolean>(true);
+  const currentIndex = useRef<number>(getIndexFromLight(color));
 
-  const currentIndex = useRef<number>(color === "red" ? 0 : color === "yellow" ? 1 : 2);
-
-  const handleLightClick = (color: ColorLight) => {
+  const handleLightClick = (nextColor: ColorLight) => {
     if (autoMode) return;
-
-    setActiveLight(color);
-    handleLightChange(color);
-
-    const index = color === "red" ? 0 : color === "yellow" ? 1 : 2;
-
-    currentIndex.current = index;
+    setActiveLight(nextColor);
+    handleLightChange(nextColor);
+    currentIndex.current = getIndexFromLight(nextColor);
   };
 
   useEffect(() => {
     if (!autoMode) return;
-
-    const interval = setInterval(() => {
+    const interval = window.setInterval(() => {
       const nextIndex = (currentIndex.current + 1) % 4;
-
       currentIndex.current = nextIndex;
-      const nextLight = getLightFromIndex(nextIndex);
-
-      setActiveLight(nextLight);
+      setActiveLight(getLightFromIndex(nextIndex));
     }, 1000);
-
-    return () => clearInterval(interval);
+    return () => window.clearInterval(interval);
   }, [autoMode]);
 
   return (
-    <>
-      <div
-        className={css.trafficLight}
-        style={{ "--traffic-light-direction": flexDirection }}
-      >
-        <Light
-          color="red"
-          isActive={activeLight === "red"}
-          handleLightChange={handleLightClick}
-        />
-        <Light
-          color="yellow"
-          isActive={activeLight === "yellow"}
-          handleLightChange={handleLightClick}
-        />
-        <Light
-          color="green"
-          isActive={activeLight === "green"}
-          handleLightChange={handleLightClick}
-        />
+    <section className="flex w-full flex-col items-center gap-5" aria-label="Керування світлофором">
+      <div className="border border-neutral-700 bg-neutral-900 p-3 shadow-2xl sm:p-4">
+        <div className={`flex ${flexDirection === "row" ? "flex-row" : "flex-col"} items-center justify-center gap-2 sm:gap-3`}>
+          <Light color="red" isActive={activeLight === "red"} disabled={autoMode} handleLightChange={handleLightClick} />
+          <Light color="yellow" isActive={activeLight === "yellow"} disabled={autoMode} handleLightChange={handleLightClick} />
+          <Light color="green" isActive={activeLight === "green"} disabled={autoMode} handleLightChange={handleLightClick} />
+        </div>
       </div>
-      <button
-        className={css.autoModeButton}
-        onClick={() => setAutoMode(!autoMode)}
-      >
-        {autoMode ? "to Manual Mode" : "to Auto Mode"}
-      </button>
-      <button
-        className={`${css.autoModeButton}`}
-        onClick={() => saveCurrentSignal(activeLight)}
-      >
-        Save current light to DB
-      </button>
-    </>
-  );
-};
 
-TrafficLights.propTypes = {
-  flexDirection: PropTypes.string,
-  handleLightChange: PropTypes.func.isRequired,
+      <div className="flex w-full flex-wrap justify-center gap-2">
+        <button
+          type="button"
+          className={`btn ${autoMode ? "btn-outline" : "btn-primary"}`}
+          onClick={() => setAutoMode((current) => !current)}
+        >
+          {autoMode ? "Перейти в ручний режим" : "Запустити автоматичний режим"}
+        </button>
+        <button
+          type="button"
+          className="btn btn-secondary"
+          onClick={() => saveCurrentSignal(activeLight)}
+          disabled={isSaving}
+          aria-busy={isSaving}
+        >
+          {isSaving && <span className="loading loading-spinner loading-sm" aria-hidden="true" />}
+          {isSaving ? "Збереження…" : "Зберегти поточний сигнал"}
+        </button>
+      </div>
+      {saveState === "success" && <p className="text-sm font-medium text-success" role="status">Поточний сигнал успішно збережено.</p>}
+    </section>
+  );
 };
 
 export default TrafficLights;

@@ -1,162 +1,134 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
 
 import type { StatsManager } from "../../types/StatManager";
 import type { Orientation } from "../../types/orientations";
 import type { ColorLight } from "../../types/colorLight";
 import type { TrafficLight } from "../../types/trafficLight";
 
-import {
-  getTrafficLights,
-  updateTrafficLight,
-} from "../../api/trafficLightsApi";
+import { getTrafficLights, updateTrafficLight } from "../../api/trafficLightsApi";
+
+type SaveState = "idle" | "loading" | "success" | "error";
 
 interface TrafficLightContextType {
   orientation: Orientation;
   setOrientation: (orientation: Orientation) => void;
   StatsManager: StatsManager;
   handleLightChange: (newLight: ColorLight) => void;
-
   isLoading: boolean;
   isSaving: boolean;
   error: string | null;
-
+  loadError: string | null;
+  saveError: string | null;
+  saveState: SaveState;
   reloadTrafficLight: (id: string) => Promise<ColorLight | null>;
+  reloadTrafficLights: () => Promise<void>;
   saveCurrentSignal: (id: string, currentColor: ColorLight) => Promise<void>;
   trafficLights: TrafficLight[];
 }
 
-const TrafficLightContext = createContext<TrafficLightContextType | undefined>(
-  undefined,
-);
+const TrafficLightContext = createContext<TrafficLightContextType | undefined>(undefined);
 
 export const useTrafficLightContext = () => {
   const context = useContext(TrafficLightContext);
   if (!context) {
-    throw new Error(
-      "useTrafficLightContext must be used within a TrafficLightProvider",
-    );
+    throw new Error("useTrafficLightContext must be used within a TrafficLightProvider");
   }
   return context;
 };
 
-export function TrafficLightProvider({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export function TrafficLightProvider({ children }: { children: React.ReactNode }) {
   const [orientation, setOrientation] = useState<Orientation>("column");
-
   const [trafficLights, setTrafficLights] = useState<TrafficLight[]>([]);
-
   const [StatsManager, setStatsManager] = useState<StatsManager>({
     redCount: 0,
     yellowCount: 0,
     greenCount: 0,
     totalCount: 0,
   });
-
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [saveState, setSaveState] = useState<SaveState>("idle");
+
+  const reloadTrafficLights = useCallback(async (): Promise<void> => {
+    setIsLoading(true);
+    setLoadError(null);
+    try {
+      const lights = await getTrafficLights();
+      setTrafficLights(lights);
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : "Не вдалося завантажити світлофори");
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
 
   const reloadTrafficLight = async (id: string): Promise<ColorLight | null> => {
     setIsLoading(true);
-    setError(null);
-
+    setLoadError(null);
     try {
       const lights = await getTrafficLights();
-
-      const mainLight = lights.find((light: TrafficLight) => light.id === id);
-
-      if (!mainLight) {
-        throw new Error("Main traffic light not found");
-      }
-
+      const mainLight = lights.find((light) => light.id === id);
+      if (!mainLight) throw new Error("Main traffic light not found");
       return mainLight.currentSignal;
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Failed to load traffic lights",
-      );
+      setLoadError(err instanceof Error ? err.message : "Не вдалося завантажити сигнал");
       return null;
     } finally {
       setIsLoading(false);
     }
   };
 
-  const saveCurrentSignal = async (
-    id: string,
-    currentLight: ColorLight,
-  ): Promise<void> => {
+  const saveCurrentSignal = async (id: string, currentLight: ColorLight): Promise<void> => {
     setIsSaving(true);
-    setError(null);
-
+    setSaveError(null);
+    setSaveState("loading");
     try {
       await updateTrafficLight(id, currentLight);
+      setSaveState("success");
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Failed to save traffic light",
-      );
+      const message = err instanceof Error ? err.message : "Не вдалося зберегти сигнал";
+      setSaveError(message);
+      setSaveState("error");
     } finally {
       setIsSaving(false);
     }
   };
 
-  const getAllTrafficLights = async (): Promise<void> => {
-    setIsLoading(true);
-    setError(null);
-
-    try {
-      const trafficLights = await getTrafficLights();
-      setTrafficLights(trafficLights);
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Failed to get all traffic lights",
-      );
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
   const handleLightChange = (newLight: ColorLight) => {
     setStatsManager((prevStats) => {
-      const updatedStats = { ...prevStats };
-      updatedStats.totalCount += 1;
-
+      const updatedStats = { ...prevStats, totalCount: prevStats.totalCount + 1 };
       switch (newLight) {
-        case "red":
-          updatedStats.redCount += 1;
-          break;
-        case "yellow":
-          updatedStats.yellowCount += 1;
-          break;
-        case "green":
-          updatedStats.greenCount += 1;
-          break;
+        case "red": updatedStats.redCount += 1; break;
+        case "yellow": updatedStats.yellowCount += 1; break;
+        case "green": updatedStats.greenCount += 1; break;
       }
-
       return updatedStats;
     });
   };
 
   useEffect(() => {
-    getAllTrafficLights();
-  }, []);
+    void reloadTrafficLights();
+  }, [reloadTrafficLights]);
 
   return (
-    <TrafficLightContext.Provider
-      value={{
-        orientation,
-        setOrientation,
-        StatsManager,
-        handleLightChange,
-        isLoading,
-        isSaving,
-        error,
-        reloadTrafficLight,
-        saveCurrentSignal,
-        trafficLights,
-      }}
-    >
+    <TrafficLightContext.Provider value={{
+      orientation,
+      setOrientation,
+      StatsManager,
+      handleLightChange,
+      isLoading,
+      isSaving,
+      error: loadError ?? saveError,
+      loadError,
+      saveError,
+      saveState,
+      reloadTrafficLight,
+      reloadTrafficLights,
+      saveCurrentSignal,
+      trafficLights,
+    }}>
       {children}
     </TrafficLightContext.Provider>
   );
