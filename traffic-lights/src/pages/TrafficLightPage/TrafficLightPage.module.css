@@ -1,0 +1,18 @@
+.hero{
+    display: flex;
+    justify-content: space-between;
+}
+
+.orientationButton{
+    width: 100px;
+    height: 30px;
+}
+
+.trafficLightPage{
+    padding: 10px;
+}
+
+.inactive{
+    pointer-events: none;
+    cursor: not-allowed;
+}

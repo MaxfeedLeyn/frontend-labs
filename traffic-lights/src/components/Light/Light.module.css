@@ -1,0 +1,19 @@
+.trafficLightUnit {
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  background-color: var(--light-color);
+  position: relative;
+  cursor: pointer;
+}
+
+.clickCount{
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.inactive {
+  opacity: 0.3;
+}
