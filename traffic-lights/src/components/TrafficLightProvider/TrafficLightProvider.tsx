@@ -12,6 +12,11 @@ type SaveState = "idle" | "loading" | "success" | "error";
 // Цикл автоматичного режиму: червоний → жовтий → зелений → жовтий
 export const SEQUENCE: ColorLight[] = ["red", "yellow", "green", "yellow"];
 
+export type F1State = "stop" | "start";
+
+// Інтервал автоматичної зміни світлофора F1 (мс)
+export const F1_AUTO_INTERVAL_MS = 10_000;
+
 interface LightState {
   step: number;
   auto: boolean;
@@ -22,6 +27,10 @@ interface TrafficLightContextType {
   setOrientation: (orientation: Orientation) => void;
   StatsManager: StatsManager;
   lightStates: Record<string, LightState>;
+  carSignal: ColorLight;
+  f1State: F1State;
+  isF1Locked: boolean;
+  toggleF1: () => void;
   toggleAuto: (id: string) => void;
   selectSignal: (id: string, color: ColorLight) => void;
   isLoading: boolean;
@@ -56,6 +65,7 @@ export function TrafficLightProvider({ children }: { children: React.ReactNode }
     totalCount: 0,
   });
   const [lightStates, setLightStates] = useState<Record<string, LightState>>({});
+  const [f1Raw, setF1Raw] = useState<F1State>("stop");
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -133,6 +143,29 @@ export function TrafficLightProvider({ children }: { children: React.ReactNode }
     handleLightChange(color);
   };
 
+  // Автомобільний світлофор — перший світлофор зі списку (як у вихідному проєкті)
+  const mainId = trafficLights[0]?.id;
+  const carSignal: ColorLight = mainId && lightStates[mainId] ? SEQUENCE[lightStates[mainId].step] : "red";
+  const isF1Locked = carSignal === "green";
+
+  // Синхронізація: коли авто-світлофор зелений, F1 примусово «Стоп»
+  if (isF1Locked && f1Raw !== "stop") setF1Raw("stop");
+  const f1State: F1State = isF1Locked ? "stop" : f1Raw;
+
+  const toggleF1 = () => {
+    if (isF1Locked) return;
+    setF1Raw((prev) => (prev === "stop" ? "start" : "stop"));
+  };
+
+  // Автоматична зміна F1 кожні 10 секунд (не працює, поки кнопка заблокована)
+  useEffect(() => {
+    if (isF1Locked) return;
+    const id = window.setInterval(() => {
+      setF1Raw((prev) => (prev === "stop" ? "start" : "stop"));
+    }, F1_AUTO_INTERVAL_MS);
+    return () => window.clearInterval(id);
+  }, [isF1Locked]);
+
   useEffect(() => {
     void reloadTrafficLights();
   }, [reloadTrafficLights]);
@@ -154,6 +187,10 @@ export function TrafficLightProvider({ children }: { children: React.ReactNode }
       setOrientation,
       StatsManager,
       lightStates,
+      carSignal,
+      f1State,
+      isF1Locked,
+      toggleF1,
       toggleAuto,
       selectSignal,
       isLoading,

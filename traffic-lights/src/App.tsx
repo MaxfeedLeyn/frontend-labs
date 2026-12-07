@@ -7,6 +7,7 @@ import TrafficLightPage from "./pages/TrafficLightPage/TrafficLightPage";
 import NotFound from "./pages/NotFoundPage/NotFoundPage";
 import LoginPage from "./pages/LoginPage/LoginPage";
 import ControlPage from "./pages/ControlPage/ControlPage";
+import F1TrafficLightPage from "./pages/F1TrafficLightPage/F1TrafficLightPage";
 import { AuthProvider } from "./auth/AuthContext";
 import RequireAuth from "./auth/RequireAuth";
 import { TrafficLightProvider } from "./components/TrafficLightProvider/TrafficLightProvider";
@@ -24,6 +25,7 @@ function App() {
             <Route path="login" element={<LoginPage />} />
             <Route element={<RequireAuth />}>
               <Route path="control" element={<ControlPage />} />
+              <Route path="f1-traffic-light" element={<F1TrafficLightPage />} />
             </Route>
             <Route path="traffic-lights" element={<Navigate to="/traffic-light" replace />} />
             <Route path="*" element={<NotFound />} />

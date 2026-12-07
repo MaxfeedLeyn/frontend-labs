@@ -11,7 +11,11 @@ const navItems = [
 const Header = () => {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
-  const items = [...navItems, user ? { to: "/control", label: "Керування", end: false } : { to: "/login", label: "Вхід", end: false }];
+  const items = [
+    ...navItems,
+    ...(user ? [{ to: "/f1-traffic-light", label: "Світлофор F1", end: false }] : []),
+    user ? { to: "/control", label: "Керування", end: false } : { to: "/login", label: "Вхід", end: false },
+  ];
 
   const handleLogout = () => {
     // Навігація в React Router виконується як transition, тому logout у тому ж transition,
