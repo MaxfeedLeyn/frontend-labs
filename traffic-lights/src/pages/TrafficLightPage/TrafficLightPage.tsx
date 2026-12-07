@@ -1,20 +1,19 @@
-import { useTrafficLightContext } from "../../components/TrafficLightProvider/TrafficLightProvider";
+import { Link } from "react-router";
+import { useAuth } from "../../auth/AuthContext";
+import { SEQUENCE, useTrafficLightContext } from "../../components/TrafficLightProvider/TrafficLightProvider";
 import TrafficLights from "../../components/TrafficLights/TrafficLights";
 
 function TrafficLightPage() {
   const {
     orientation,
     setOrientation,
-    handleLightChange,
     trafficLights,
-    saveCurrentSignal,
+    lightStates,
     isLoading,
-    isSaving,
     loadError,
-    saveError,
-    saveState,
     reloadTrafficLights,
   } = useTrafficLightContext();
+  const { isAuthenticated } = useAuth();
 
   return (
     <div className="space-y-6">
@@ -62,18 +61,6 @@ function TrafficLightPage() {
         </div>
       )}
 
-      {saveError && (
-        <div className="alert alert-error" role="alert">
-          <div className="flex-1">
-            <span className="font-semibold">Не вдалося зберегти сигнал.</span>
-            <span className="block text-sm">{saveError}</span>
-          </div>
-          <button type="button" className="btn btn-sm btn-ghost" onClick={() => void reloadTrafficLights()}>
-            Оновити дані
-          </button>
-        </div>
-      )}
-
       {!isLoading && !loadError && trafficLights.length === 0 && (
         <div className="alert alert-warning" role="status">
           <span>Сервер не повернув жодного світлофора.</span>
@@ -81,18 +68,20 @@ function TrafficLightPage() {
         </div>
       )}
 
+      {!isAuthenticated && (
+        <div className="alert alert-info" role="status">
+          <span>Щоб керувати світлофорами та зберігати сигнал, <Link to="/login" className="link font-semibold">увійдіть</Link>.</span>
+        </div>
+      )}
+
       {!loadError && trafficLights.length > 0 && (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-          {trafficLights.map((trafficLight, index) => (
+          {trafficLights.map((trafficLight) => (
             <div key={trafficLight.id} className="card border border-base-300 bg-base-100 shadow-sm">
               <div className="card-body items-center gap-5 p-5 sm:p-7">
                 <TrafficLights
-                  color={trafficLight.currentSignal}
+                  color={SEQUENCE[lightStates[trafficLight.id]?.step ?? 0]}
                   flexDirection={orientation}
-                  handleLightChange={handleLightChange}
-                  saveCurrentSignal={(currentSignal) => saveCurrentSignal(trafficLight.id, currentSignal)}
-                  isSaving={isSaving}
-                  saveState={saveState}
                 />
               </div>
             </div>

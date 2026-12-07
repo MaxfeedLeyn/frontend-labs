@@ -9,11 +9,21 @@ import { getTrafficLights, updateTrafficLight } from "../../api/trafficLightsApi
 
 type SaveState = "idle" | "loading" | "success" | "error";
 
+// Цикл автоматичного режиму: червоний → жовтий → зелений → жовтий
+export const SEQUENCE: ColorLight[] = ["red", "yellow", "green", "yellow"];
+
+interface LightState {
+  step: number;
+  auto: boolean;
+}
+
 interface TrafficLightContextType {
   orientation: Orientation;
   setOrientation: (orientation: Orientation) => void;
   StatsManager: StatsManager;
-  handleLightChange: (newLight: ColorLight) => void;
+  lightStates: Record<string, LightState>;
+  toggleAuto: (id: string) => void;
+  selectSignal: (id: string, color: ColorLight) => void;
   isLoading: boolean;
   isSaving: boolean;
   error: string | null;
@@ -45,6 +55,7 @@ export function TrafficLightProvider({ children }: { children: React.ReactNode }
     greenCount: 0,
     totalCount: 0,
   });
+  const [lightStates, setLightStates] = useState<Record<string, LightState>>({});
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -57,6 +68,11 @@ export function TrafficLightProvider({ children }: { children: React.ReactNode }
     try {
       const lights = await getTrafficLights();
       setTrafficLights(lights);
+      setLightStates((prev) =>
+        Object.fromEntries(
+          lights.map((light) => [light.id, prev[light.id] ?? { step: SEQUENCE.indexOf(light.currentSignal), auto: true }]),
+        ),
+      );
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : "Не вдалося завантажити світлофори");
     } finally {
@@ -108,16 +124,38 @@ export function TrafficLightProvider({ children }: { children: React.ReactNode }
     });
   };
 
+  const toggleAuto = (id: string) => {
+    setLightStates((prev) => ({ ...prev, [id]: { ...prev[id], auto: !prev[id].auto } }));
+  };
+
+  const selectSignal = (id: string, color: ColorLight) => {
+    setLightStates((prev) => ({ ...prev, [id]: { ...prev[id], step: SEQUENCE.indexOf(color) } }));
+    handleLightChange(color);
+  };
+
   useEffect(() => {
     void reloadTrafficLights();
   }, [reloadTrafficLights]);
+
+  useEffect(() => {
+    const interval = window.setInterval(() => {
+      setLightStates((prev) =>
+        Object.fromEntries(
+          Object.entries(prev).map(([id, state]) => [id, state.auto ? { ...state, step: (state.step + 1) % SEQUENCE.length } : state]),
+        ),
+      );
+    }, 1000);
+    return () => window.clearInterval(interval);
+  }, []);
 
   return (
     <TrafficLightContext.Provider value={{
       orientation,
       setOrientation,
       StatsManager,
-      handleLightChange,
+      lightStates,
+      toggleAuto,
+      selectSignal,
       isLoading,
       isSaving,
       error: loadError ?? saveError,
